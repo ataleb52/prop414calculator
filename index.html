@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Prop 414 Tax Impact Calculator</title>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        [x-cloak] { display: none !important; }
+        /* Zen color palette - slate/teal */
+        :root {
+            --zen-primary: #64748b; /* slate-500 */
+            --zen-primary-light: #94a3b8; /* slate-400 */
+            --zen-primary-dark: #475569; /* slate-600 */
+        }
+        
+        /* Bottom sheet slide-up animation */
+        .sheet-enter {
+            transform: translateY(100%);
+        }
+        .sheet-enter-active {
+            transform: translateY(0);
+            transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
+        }
+        .sheet-leave {
+            transform: translateY(0);
+        }
+        .sheet-leave-active {
+            transform: translateY(100%);
+            transition: transform 0.25s cubic-bezier(0.4, 0, 1, 1);
+        }
+        
+        /* Backdrop fade */
+        .backdrop-enter {
+            opacity: 0;
+        }
+        .backdrop-enter-active {
+            opacity: 1;
+            transition: opacity 0.3s ease-out;
+        }
+        .backdrop-leave {
+            opacity: 1;
+        }
+        .backdrop-leave-active {
+            opacity: 0;
+            transition: opacity 0.25s ease-in;
+        }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen py-8 px-4 pb-24">
+    <div x-data="calculator()" class="max-w-2xl mx-auto">
+        <!-- Header - Simplified -->
+        <div class="text-center mb-2">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">
+                Prop 414 Tax Calculator
+            </h1>
+            <p class="text-gray-500">
+                Find out how much <span class="font-semibold">extra taxes</span> you will pay?
+            </p>
+        </div>
+
+        <!-- Calculator Form - Question-Driven Interface -->
+        <div x-show="!result" x-cloak class="mb-8 max-w-xl mx-auto">
+            <!-- Orienting Question -->
+            <div class="text-center mb-4">
+                <h2 class="text-lg font-medium text-gray-700">What's your property's:</h2>
+            </div>
+
+            <!-- Input Mode Tabs -->
+            <div class="flex gap-2 mb-6">
+                <button 
+                    @click="inputMode = 'estimate'"
+                    :class="inputMode === 'estimate' ? 'bg-slate-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                    class="flex-1 px-4 py-3 font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 transition-all shadow-sm text-sm sm:text-base"
+                >
+                    Market Value
+                </button>
+                <button 
+                    @click="inputMode = 'precise'"
+                    :class="inputMode === 'precise' ? 'bg-slate-500 text-white' : 'bg-white text-gray-600 hover:bg-gray-50'"
+                    class="flex-1 px-4 py-3 font-medium rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 transition-all shadow-sm relative text-sm sm:text-base"
+                >
+                    <span>Official Tax Value</span>
+                </button>
+            </div>
+
+            <!-- Market Value Input -->
+            <div x-show="inputMode === 'estimate'" x-cloak>
+                <div class="bg-white rounded-2xl shadow-md hover:shadow-lg transition-shadow p-4">
+                    <!-- Explanation -->
+                    <div class="mb-6 text-center">
+                        <p class="text-sm text-gray-600 leading-relaxed">
+                            What would your property sell for today?
+                        </p>
+                        <!-- Don't have it helper -->
+                        <div class="rounded-lg mb-6">
+                            <p class="text-xs ">
+                                You can check
+                                <a href="https://www.realtor.com/" target="_blank" rel="noopener noreferrer" class="underline hover:text-blue-900">Realtor.com</a>
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Input -->
+                    <div class="relative mb-2">
+                        <span class="absolute left-6 top-1/2 -translate-y-1/2 text-gray-300 text-4xl font-light">$</span>
+                        <input 
+                            type="text"
+                            x-model="marketInput"
+                            @input="clearResult()"
+                            @keydown.enter="calculate()"
+                            placeholder="500,000"
+                            class="w-full pl-16 pr-6 py-6 text-4xl font-light border-0 focus:outline-none focus:ring-0"
+                            aria-label="Market Value"
+                            aria-describedby="market-error market-help"
+                        >
+                    </div>
+                    <p id="market-error" x-show="errors.market" x-text="errors.market" class="text-red-500 text-sm mt-2 px-2" role="alert"></p>
+
+                    
+
+                    <!-- Property type selector -->
+                    <div class="mb-6">
+                        <label class="block text-sm font-medium text-gray-700 mb-3 text-center">Property type</label>
+                        <div class="flex gap-2">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" x-model="propertyClass" value="residential_class_3" class="sr-only peer">
+                                <div class="text-center py-3 px-4 rounded-lg border-2 border-gray-200 peer-checked:border-slate-500 peer-checked:bg-slate-50 transition-all">
+                                    <span class="text-sm font-medium text-gray-700">Residential</span>
+                                </div>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" x-model="propertyClass" value="business_class_1" class="sr-only peer">
+                                <div class="text-center py-3 px-4 rounded-lg border-2 border-gray-200 peer-checked:border-slate-500 peer-checked:bg-slate-50 transition-all">
+                                    <span class="text-sm font-medium text-gray-700">Commercial</span>
+                                </div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <button 
+                        @click="calculate()"
+                        class="w-full bg-slate-500 hover:bg-slate-600 text-white font-medium text-lg py-4 px-6 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 transition-colors"
+                    >
+                        Calculate Estimate
+                    </button>
+                </div>
+            </div>
+
+            <!-- Official Tax Value Input -->
+            <div x-show="inputMode === 'precise'" x-cloak>
+                <div class="bg-white rounded-2xl shadow-md hover:shadow-lg transition-shadow p-4">
+                    <!-- Explanation -->
+                    <div class="mb-6 text-center">
+                        <!-- Don't have it helper -->
+                        <div class="rounded-lg">
+                            <a 
+                                href="https://www.asr.pima.gov/" 
+                                target="_blank" 
+                                rel="noopener noreferrer"
+                                class="inline-flex items-center gap-2 text-sm  hover:text-green-900  underline"
+                            >
+                                <span>Find it on Pima County Assessor</span>
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                </svg>
+                            </a>
+                            <p class="text-xs  mt-2">
+                                Look for the "Limited Assessed" value
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Input -->
+                    <div class="relative mb-2">
+                        <span class="absolute left-6 top-1/2 -translate-y-1/2 text-gray-300 text-4xl font-light">$</span>
+                        <input 
+                            type="text"
+                            x-model="navInput"
+                            @input="clearResult()"
+                            @keydown.enter="calculate()"
+                            placeholder="30,000"
+                            class="w-full pl-16 pr-6 py-6 text-4xl font-light border-0 focus:outline-none focus:ring-0"
+                            aria-label="Official Tax Value"
+                            aria-describedby="nav-error nav-help"
+                        >
+                    </div>
+                    <p id="nav-error" x-show="errors.nav" x-text="errors.nav" class="text-red-500 text-sm mt-2 px-2" role="alert"></p>
+                    
+                    
+
+                    <button 
+                        @click="calculate()"
+                        class="w-full bg-slate-500 hover:bg-slate-600 text-white font-medium text-lg py-4 px-6 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 transition-colors"
+                    >
+                        Calculate
+                    </button>
+                    
+                    <div class="mt-4 text-center">
+                        <button @click="helpDrawerOpen = true" class="text-xs text-slate-500 hover:text-slate-600 underline">
+                            What's the difference between these options?
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results - Clean and focused -->
+        <div x-show="result !== null" x-cloak role="status" aria-live="polite" class="space-y-6 max-w-xl mx-auto">
+            <!-- Main Result Card -->
+            <div class="bg-white rounded-2xl shadow-md p-8">
+                <div class="text-center mb-8">
+                    <h2 class="text-xl font-medium text-gray-700 mb-6">
+                        If Prop 414 passes, you will pay an extra:
+                    </h2>
+                    
+                    
+
+                    <!-- Result Amount -->
+                    <div class="p-8 bg-gradient-to-br from-slate-50 to-slate-50/30 rounded-xl border border-slate-200">
+                        <!-- Estimated Badge -->
+                        <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200 mb-4">
+                            Estimated
+                        </span>
+                        <p class="text-6xl font-bold text-gray-900 mb-2" x-text="'$' + result.annual.toLocaleString()"></p>
+                        <p class="text-lg text-gray-600">per year</p>
+                        <p class="text-sm text-gray-500 mt-6">
+                            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm font-medium">
+                                In addition to your existing property taxes
+                            </span>
+                        </p>
+                    </div>
+
+                    
+                </div>
+
+                <div class="flex gap-3 justify-center pt-4 border-t border-gray-100">
+                    <button 
+                        @click="copyResult()"
+                        class="px-6 py-2 text-sm text-slate-600 hover:text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-slate-400 rounded-lg hover:bg-slate-50 transition-colors"
+                    >
+                        <span x-text="copied ? '✓ Copied!' : 'Copy result'"></span>
+                    </button>
+                    <button 
+                        @click="resetCalculator()"
+                        class="px-6 py-2 text-sm bg-gray-50 hover:bg-gray-100 text-gray-600 font-medium focus:outline-none focus:ring-2 focus:ring-gray-400 rounded-lg transition-colors"
+                    >
+                        New calculation
+                    </button>
+                </div>
+            </div>
+
+            <!-- Show the math - Collapsible -->
+            <div class="bg-white rounded-2xl shadow-md overflow-hidden">
+                <button 
+                    @click="showMath = !showMath"
+                    class="w-full flex items-center justify-between p-6 text-left font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-slate-400 transition-colors"
+                >
+                    <span class="text-lg">Show the math</span>
+                    <svg 
+                        :class="showMath ? 'rotate-180' : ''" 
+                        class="w-5 h-5 text-gray-400 transition-transform" 
+                        fill="none" 
+                        stroke="currentColor" 
+                        viewBox="0 0 24 24"
+                    >
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                    </svg>
+                </button>
+
+                <div x-show="showMath" x-cloak class="px-6 pb-6 space-y-4">
+                    <template x-if="inputMode === 'precise'">
+                        <div class="space-y-2 font-mono text-sm text-gray-600">
+                            <p>NAV = <span x-text="'$' + parseFloat(navInput.replace(/[^0-9.]/g, '')).toLocaleString()"></span></p>
+                            <p>Tax Rate = $1.0189 per $100</p>
+                            <p>Annual Tax = (NAV ÷ 100) × 1.0189</p>
+                            <p class="pt-2 text-gray-700">= <span x-text="'$' + result.annual.toLocaleString()"></span></p>
+                        </div>
+                    </template>
+
+                    <template x-if="inputMode === 'estimate'">
+                        <div class="space-y-3">
+                            <div class="font-mono text-sm text-gray-600 space-y-2">
+                                <p class="font-semibold text-gray-700">Step 1: Estimate Limited Property Value</p>
+                                <p>Market Value = <span x-text="'$' + parseFloat(marketInput.replace(/[^0-9.]/g, '')).toLocaleString()"></span></p>
+                                <p>LPV Factor = <span x-text="(marketToLPV * 100) + '%'"></span></p>
+                                <p>Estimated LPV = Market × <span x-text="marketToLPV"></span></p>
+                                <p>= <span x-text="'$' + Math.round(parseFloat(marketInput.replace(/[^0-9.]/g, '')) * marketToLPV).toLocaleString()"></span></p>
+                            </div>
+
+                            <div class="font-mono text-sm text-gray-600 space-y-2">
+                                <p class="font-semibold text-gray-700">Step 2: Calculate NAV</p>
+                                <p>Assessment Ratio = <span x-text="propertyClass === 'residential_class_3' ? '10%' : '16%'"></span></p>
+                                <p>Estimated NAV = LPV × Ratio</p>
+                                <p>= <span x-text="'$' + Math.round(parseFloat(marketInput.replace(/[^0-9.]/g, '')) * marketToLPV * config.assessmentRatios[propertyClass]).toLocaleString()"></span></p>
+                            </div>
+
+                            <div class="font-mono text-sm text-gray-600 space-y-2">
+                                <p class="font-semibold text-gray-700">Step 3: Calculate Tax</p>
+                                <p>Tax Rate = $1.0189 per $100 NAV</p>
+                                <p>Annual Tax = (NAV ÷ 100) × 1.0189</p>
+                                <p class="text-gray-700">= <span x-text="'$' + result.annual.toLocaleString()"></span></p>
+                            </div>
+                        </div>
+                    </template>
+
+                    <div class="flex items-start bg-slate-50 rounded-lg p-4 border border-slate-100">
+                        <svg class="w-5 h-5 text-slate-500 mt-0.5 mr-3 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                        <p class="text-sm text-slate-700">
+                            <strong>Rounding:</strong> Annual tax rounded to nearest dollar, monthly to nearest $0.50
+                        </p>
+                    </div>
+
+                    <!-- Disclaimer for estimates -->
+                    <div x-show="inputMode === 'estimate'" x-cloak class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                        <p class="text-sm text-amber-800">
+                            ⚠️ <strong>Estimate Only:</strong> Market value estimates can vary. For the most accurate calculation, use your actual Limited Assessed value from the County Assessor.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Floating Help Button (FAB) - Secondary affordance -->
+        <button 
+            @click="helpDrawerOpen = true"
+            class="fixed bottom-24 right-6 w-14 h-14 bg-slate-500 hover:bg-slate-600 text-white rounded-full shadow-lg hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-2 transition-all flex items-center justify-center group z-40"
+            aria-label="Open help panel"
+        >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+            </svg>
+            <span class="absolute right-16 bg-gray-800 text-white text-xs px-3 py-1.5 rounded opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
+                Help & Info
+            </span>
+        </button>
+
+        <!-- Help Bottom Sheet (iOS-style) -->
+        <div 
+            x-show="helpDrawerOpen" 
+            x-cloak
+            @keydown.escape.window="helpDrawerOpen = false"
+            class="fixed inset-0 z-50"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sheet-title"
+        >
+            <!-- Backdrop -->
+            <div 
+                x-show="helpDrawerOpen"
+                x-transition:enter="backdrop-enter"
+                x-transition:enter-start="backdrop-enter"
+                x-transition:enter-end="backdrop-enter-active"
+                x-transition:leave="backdrop-leave"
+                x-transition:leave-start="backdrop-leave"
+                x-transition:leave-end="backdrop-leave-active"
+                @click="helpDrawerOpen = false"
+                class="absolute inset-0 bg-black bg-opacity-50"
+            ></div>
+
+            <!-- Bottom Sheet Panel -->
+            <div 
+                x-show="helpDrawerOpen"
+                x-transition:enter="sheet-enter"
+                x-transition:enter-start="sheet-enter"
+                x-transition:enter-end="sheet-enter-active"
+                x-transition:leave="sheet-leave"
+                x-transition:leave-start="sheet-leave"
+                x-transition:leave-end="sheet-leave-active"
+                class="absolute bottom-0 left-0 right-0 bg-white rounded-t-3xl shadow-2xl max-h-[85vh] overflow-y-auto"
+            >
+                <!-- Drag Handle -->
+                <div class="sticky top-0 bg-white pt-3 pb-2 rounded-t-3xl z-10">
+                    <div class="w-12 h-1.5 bg-gray-300 rounded-full mx-auto"></div>
+                </div>
+
+                <!-- Sheet Header -->
+                <div class="sticky top-7 bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between z-10">
+                    <h2 id="sheet-title" class="text-xl font-semibold text-gray-800">Help & Information</h2>
+                    <button 
+                        @click="helpDrawerOpen = false"
+                        class="w-10 h-10 flex items-center justify-center rounded-full hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-slate-400 transition-colors"
+                        aria-label="Close help panel"
+                    >
+                        <svg class="w-6 h-6 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Sheet Content (Accordion) -->
+                <div x-data="{ openSection: 'null' }" class="pb-8">
+                    <!-- Quick Start Section -->
+                    <div class="border-b border-gray-100">
+                        <button 
+                            @click="openSection = openSection === 'quick' ? null : 'quick'"
+                            class="w-full px-6 py-5 flex items-start justify-between hover:bg-gray-50 transition-colors text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400"
+                        >
+                            <div class="flex items-start gap-3 flex-1">
+                                <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-800 text-lg">Quick Start</h3>
+                                    <p class="text-sm text-gray-500 mt-1">What you need to know</p>
+                                </div>
+                            </div>
+                            <svg 
+                                :class="openSection === 'quick' ? 'rotate-180' : ''" 
+                                class="w-5 h-5 text-gray-400 transition-transform flex-shrink-0 mt-1.5" 
+                                fill="none" 
+                                stroke="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div x-show="openSection === 'quick'" x-cloak x-collapse class="px-6 pb-6 space-y-4">
+                            <div class="bg-slate-50 rounded-lg p-4 border border-slate-100">
+                                <h4 class="font-semibold text-gray-800 mb-2 text-sm">💡 What this calculator shows</h4>
+                                <p class="text-sm text-gray-600 leading-relaxed">
+                                    If Prop 414 passes, you'll pay <span class="font-semibold text-gray-700">MORE</span> on your property tax every year. For example: currently pay $2,000/year + calculator shows $312 = new total of $2,312/year.
+                                </p>
+                            </div>
+
+                            <div class="space-y-3">
+                                <div class="flex items-start gap-3">
+                                    <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <span class="text-xs font-bold text-slate-600">1</span>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-medium text-gray-700 text-sm">Official Tax Value = Most Accurate</h5>
+                                        <p class="text-xs text-gray-500 mt-0.5">A county-assigned number used to calculate your property taxes (also called NAV or LAV). Find yours on the <a href="https://www.asr.pima.gov/" target="_blank" class="text-slate-600 underline">Pima Assessor website</a>.</p>
+                                    </div>
+                                </div>
+
+                                <div class="flex items-start gap-3">
+                                    <div class="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                        <span class="text-xs font-bold text-slate-600">2</span>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-medium text-gray-700 text-sm">Market Value = Quick Estimate</h5>
+                                        <p class="text-xs text-gray-500 mt-0.5">What your property would sell for (like a Zillow estimate). Less accurate but faster.</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- What is Prop 414 Section -->
+                    <div class="border-b border-gray-100">
+                        <button 
+                            @click="openSection = openSection === 'prop' ? null : 'prop'"
+                            class="w-full px-6 py-5 flex items-start justify-between hover:bg-gray-50 transition-colors text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400"
+                        >
+                            <div class="flex items-start gap-3 flex-1">
+                                <div class="w-10 h-10 rounded-full bg-purple-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-800 text-lg">What is Prop 414?</h3>
+                                    <p class="text-sm text-gray-500 mt-1">Budget override explained</p>
+                                </div>
+                            </div>
+                            <svg 
+                                :class="openSection === 'prop' ? 'rotate-180' : ''" 
+                                class="w-5 h-5 text-gray-400 transition-transform flex-shrink-0 mt-1.5" 
+                                fill="none" 
+                                stroke="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div x-show="openSection === 'prop'" x-cloak x-collapse class="px-6 pb-6 space-y-4">
+                            <p class="text-sm text-gray-600 leading-relaxed">
+                                Arizona law limits how much money schools can collect in property taxes. A "budget override" lets TUSD collect <span class="font-semibold text-gray-700">more than that limit</span>. Voters decide if they're okay paying extra.
+                            </p>
+
+                            <div class="bg-slate-50 rounded-lg p-4 border border-slate-100">
+                                <h4 class="font-semibold text-gray-700 mb-3 text-sm">Key Details</h4>
+                                <div class="space-y-2 text-sm text-gray-600">
+                                    <div class="flex items-start">
+                                        <span class="text-slate-500 mr-2">•</span>
+                                        <span><strong class="text-gray-700">Rate:</strong> $1.0189 per $100 of NAV</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="text-slate-500 mr-2">•</span>
+                                        <span><strong class="text-gray-700">Duration:</strong> 7 years (if approved)</span>
+                                    </div>
+                                    <div class="flex items-start">
+                                        <span class="text-slate-500 mr-2">•</span>
+                                        <span><strong class="text-gray-700">Purpose:</strong> Additional operational expenses for TUSD</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Technical Details Section -->
+                    <div class="border-b border-gray-100">
+                        <button 
+                            @click="openSection = openSection === 'tech' ? null : 'tech'"
+                            class="w-full px-6 py-5 flex items-start justify-between hover:bg-gray-50 transition-colors text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400"
+                        >
+                            <div class="flex items-start gap-3 flex-1">
+                                <div class="w-10 h-10 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-800 text-lg">How It's Calculated</h3>
+                                    <p class="text-sm text-gray-500 mt-1">Technical details</p>
+                                </div>
+                            </div>
+                            <svg 
+                                :class="openSection === 'tech' ? 'rotate-180' : ''" 
+                                class="w-5 h-5 text-gray-400 transition-transform flex-shrink-0 mt-1.5" 
+                                fill="none" 
+                                stroke="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div x-show="openSection === 'tech'" x-cloak x-collapse class="px-6 pb-6 space-y-4">
+                            <div class="space-y-4 text-sm">
+                                <div class="border-l-3 border-l-4 border-slate-300 pl-4">
+                                    <h5 class="font-semibold text-gray-700 mb-1">LPV (Limited Property Value)</h5>
+                                    <p class="text-gray-600 leading-relaxed">
+                                        A capped taxable value set by the county. Usually lower than market value due to state-mandated caps on annual increases.
+                                    </p>
+                                </div>
+
+                                <div class="border-l-4 border-slate-300 pl-4">
+                                    <h5 class="font-semibold text-gray-700 mb-1">NAV/LAV (Net/Limited Assessed Value)</h5>
+                                    <p class="text-gray-600 leading-relaxed">
+                                        LPV × assessment ratio (10% for residential, 16% for commercial). The override tax is calculated by applying $1.0189 per $100 of NAV.
+                                    </p>
+                                </div>
+
+                                <div class="border-l-4 border-slate-300 pl-4">
+                                    <h5 class="font-semibold text-gray-700 mb-1">Assessment Ratios</h5>
+                                    <p class="text-gray-600 leading-relaxed">
+                                        Residential (Class 3) = 10% | Commercial (Class 1) = 16%. Set by Arizona law.
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div class="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                                <p class="text-xs text-amber-800">
+                                    <strong>Note:</strong> This calculates only the additional override amount. Your total property tax would be this amount plus your existing taxes.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Sources Section -->
+                    <div class="border-b border-gray-100">
+                        <button 
+                            @click="openSection = openSection === 'sources' ? null : 'sources'"
+                            class="w-full px-6 py-5 flex items-start justify-between hover:bg-gray-50 transition-colors text-left focus:outline-none focus:ring-2 focus:ring-inset focus:ring-slate-400"
+                        >
+                            <div class="flex items-start gap-3 flex-1">
+                                <div class="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                                    <svg class="w-5 h-5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                                    </svg>
+                                </div>
+                                <div>
+                                    <h3 class="font-semibold text-gray-800 text-lg">Sources & Citations</h3>
+                                    <p class="text-sm text-gray-500 mt-1">Where this data comes from</p>
+                                </div>
+                            </div>
+                            <svg 
+                                :class="openSection === 'sources' ? 'rotate-180' : ''" 
+                                class="w-5 h-5 text-gray-400 transition-transform flex-shrink-0 mt-1.5" 
+                                fill="none" 
+                                stroke="currentColor" 
+                                viewBox="0 0 24 24"
+                            >
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
+                            </svg>
+                        </button>
+                        
+                        <div x-show="openSection === 'sources'" x-cloak x-collapse class="px-6 pb-6 space-y-4">
+                            <div class="space-y-4 text-sm">
+                                <div>
+                                    <h5 class="font-semibold text-gray-700 mb-2">Override Rate ($1.0189)</h5>
+                                    <p class="text-gray-600 mb-2">Official Pima County voter information pamphlet</p>
+                                    <a 
+                                        href="https://pima-county-schools.s3.amazonaws.com/downloads/49/rb251309_tucson_usd_pub_11-25_print.pdf" 
+                                        target="_blank" 
+                                        rel="noopener noreferrer"
+                                        class="text-slate-600 hover:text-slate-700 underline text-xs break-all inline-flex items-center gap-1"
+                                    >
+                                        <span>View PDF</span>
+                                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path>
+                                        </svg>
+                                    </a>
+                                </div>
+
+                                <div>
+                                    <h5 class="font-semibold text-gray-700 mb-2">Assessment Ratios</h5>
+                                    <p class="text-gray-600 mb-2">Arizona Revised Statutes</p>
+                                    <div class="space-y-1">
+                                        <a 
+                                            href="https://www.azleg.gov/viewdocument/?docName=https://www.azleg.gov/ars/42/12003.htm" 
+                                            target="_blank" 
+                                            rel="noopener noreferrer"
+                                            class="text-slate-600 hover:text-slate-700 underline text-xs block"
+                                        >
+                                            ARS §42-12003 (Residential)
+                                        </a>
+                                        <a 
+                                            href="https://www.azleg.gov/viewdocument/?docName=https://www.azleg.gov/ars/42/12001.htm" 
+                                            target="_blank" 
+                                            rel="noopener noreferrer"
+                                            class="text-slate-600 hover:text-slate-700 underline text-xs block"
+                                        >
+                                            ARS §42-12001 (Commercial)
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Footer - Trust & Transparency -->
+        <footer class="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-4 z-30">
+            <div class="max-w-4xl mx-auto">
+                <div class="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-gray-500">
+                    <p class="text-center sm:text-left">
+                        <span class="font-medium text-gray-600">🔒 Privacy:</span> No data stored • Runs in your browser
+                    </p>
+                    <p class="text-center sm:text-right">
+                        Built by a Pima County resident • No political affiliation • Not endorsed by TUSD
+                    </p>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <script>
+        function calculator() {
+            return {
+                // Configuration (editable)
+                config: {
+                    overrideRate: 1.0189,
+                    assessmentRatios: {
+                        residential_class_3: 0.10,
+                        business_class_1: 0.16
+                    },
+                    marketToLPVChoices: [0.60, 0.65, 0.70],
+                    marketToLPVDefault: 0.65,
+                    maxNAV: 5000000,
+                    maxMarketValue: 20000000
+                },
+
+                // State
+                inputMode: 'estimate', // Default to 'estimate' (market value) instead of 'precise'
+                navInput: '',
+                marketInput: '',
+                marketToLPV: 0.65,
+                propertyClass: 'residential_class_3',
+                result: null,
+                errors: {},
+                showMath: false,
+                copied: false,
+                helpDrawerOpen: false,
+
+                // Initialize
+                init() {
+                    this.marketToLPV = this.config.marketToLPVDefault;
+                    
+                    // Handle browser back button to close drawer
+                    window.addEventListener('popstate', () => {
+                        if (this.helpDrawerOpen) {
+                            this.helpDrawerOpen = false;
+                        }
+                    });
+                },
+
+                // Clear result when inputs change
+                clearResult() {
+                    this.result = null;
+                    this.errors = {};
+                    this.showMath = false;
+                },
+
+                // Reset calculator (for new calculation)
+                resetCalculator() {
+                    this.navInput = '';
+                    this.marketInput = '';
+                    this.result = null;
+                    this.errors = {};
+                    this.showMath = false;
+                    this.copied = false;
+                },
+
+                // Validation helpers
+                parseNumericInput(input) {
+                    if (!input) return null;
+                    const cleaned = input.replace(/[^0-9.]/g, '');
+                    const num = parseFloat(cleaned);
+                    return isNaN(num) ? null : num;
+                },
+
+                validateNAV(nav) {
+                    if (nav === null || nav <= 0) {
+                        return 'Please enter a valid NAV/LAV amount';
+                    }
+                    if (nav > this.config.maxNAV) {
+                        return `NAV exceeds maximum (${this.config.maxNAV.toLocaleString()})`;
+                    }
+                    return null;
+                },
+
+                validateMarketValue(value) {
+                    if (value === null || value <= 0) {
+                        return 'Please enter a valid market value';
+                    }
+                    if (value > this.config.maxMarketValue) {
+                        return `Market value exceeds maximum (${this.config.maxMarketValue.toLocaleString()})`;
+                    }
+                    return null;
+                },
+
+                // Core calculation functions
+                calcTaxFromNAV(nav, ratePer100) {
+                    return (nav / 100) * ratePer100;
+                },
+
+                estimateLPVFromMarket(market, k) {
+                    return market * k;
+                },
+
+                calcNAVFromLPV(lpv, ratio) {
+                    return lpv * ratio;
+                },
+
+                calcMonthly(annual) {
+                    const monthly = annual / 12;
+                    // Round to nearest $0.50
+                    return Math.round(monthly * 2) / 2;
+                },
+
+                // Main calculate function
+                calculate() {
+                    this.errors = {};
+                    this.result = null;
+
+                    if (this.inputMode === 'precise') {
+                        // Path A: Direct NAV calculation
+                        const nav = this.parseNumericInput(this.navInput);
+                        const navError = this.validateNAV(nav);
+                        
+                        if (navError) {
+                            this.errors.nav = navError;
+                            return;
+                        }
+
+                        const annual = Math.round(this.calcTaxFromNAV(nav, this.config.overrideRate));
+                        const monthly = this.calcMonthly(annual);
+
+                        this.result = { annual, monthly };
+
+                    } else {
+                        // Path B: Market value estimation
+                        const market = this.parseNumericInput(this.marketInput);
+                        const marketError = this.validateMarketValue(market);
+                        
+                        if (marketError) {
+                            this.errors.market = marketError;
+                            return;
+                        }
+
+                        const lpv = this.estimateLPVFromMarket(market, this.marketToLPV);
+                        const assessmentRatio = this.config.assessmentRatios[this.propertyClass];
+                        const nav = this.calcNAVFromLPV(lpv, assessmentRatio);
+                        const annual = Math.round(this.calcTaxFromNAV(nav, this.config.overrideRate));
+                        const monthly = this.calcMonthly(annual);
+
+                        this.result = { annual, monthly };
+                    }
+                },
+
+                // Copy result to clipboard
+                async copyResult() {
+                    if (!this.result) return;
+                    
+                    const text = `If Prop 414 passes, my property taxes will increase by about: $${this.result.annual.toLocaleString()}/year`;
+                    
+                    try {
+                        await navigator.clipboard.writeText(text);
+                        this.copied = true;
+                        setTimeout(() => { this.copied = false; }, 2000);
+                    } catch (err) {
+                        console.error('Failed to copy:', err);
+                    }
+                }
+            };
+        }
+    </script>
+</body>
+</html>
